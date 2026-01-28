@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>City Resonance | 城市共鸣分析</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700&display=swap');
+
+        body {
+            font-family: 'Noto Sans SC', sans-serif;
+            background-color: #0f172a;
+            color: #f8fafc;
+            overflow-x: hidden;
+        }
+
+        /* 动态背景效果 */
+        .ambient-bg {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: -1;
+            background: radial-gradient(circle at 15% 50%, rgba(29, 78, 216, 0.15), transparent 25%),
+                        radial-gradient(circle at 85% 30%, rgba(56, 189, 248, 0.15), transparent 25%);
+            animation: pulseBg 10s ease-in-out infinite alternate;
+        }
+
+        @keyframes pulseBg {
+            0% { transform: scale(1); }
+            100% { transform: scale(1.1); }
+        }
+
+        /* 玻璃拟态卡片 */
+        .glass-card {
+            background: rgba(30, 41, 59, 0.7);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.3);
+        }
+
+        /* 选项按钮动画 */
+        .option-btn {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            border: 1px solid rgba(56, 189, 248, 0.2);
+            cursor: pointer;
+            pointer-events: auto;
+        }
+        
+        .option-btn:hover {
+            background: rgba(56, 189, 248, 0.15);
+            border-color: rgba(56, 189, 248, 0.6);
+            transform: translateY(-2px);
+        }
+
+        .option-btn:active {
+            transform: translateY(0);
+        }
+
+        .option-btn.selected {
+            background: linear-gradient(90deg, #0ea5e9, #2563eb);
+            border-color: transparent;
+            color: white;
+        }
+
+        /* 进度条动画 */
+        .progress-bar {
+            transition: width 0.5s ease-out;
+        }
+
+        /* 结果展示动画 */
+        .fade-in-up {
+            animation: fadeInUp 0.8s ease-out forwards;
+            opacity: 0;
+            transform: translateY(20px);
+        }
+
+        @keyframes fadeInUp {
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .delay-100 { animation-delay: 0.1s; }
+        .delay-200 { animation-delay: 0.2s; }
+        .delay-300 { animation-delay: 0.3s; }
+
+        /* 隐藏滚动条但保留功能 */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+</head>
+<body class="antialiased min-h-screen flex flex-col items-center justify-center p-4 selection:bg-blue-500 selection:text-white">
+
+    <!-- 背景氛围 -->
+    <div class="ambient-bg"></div>
+
+    <!-- 主容器 -->
+    <main id="app-container" class="w-full max-w-2xl relative z-10">
+        
+        <!-- 阶段 1: 欢迎页 -->
+        <section id="welcome-screen" class="glass-card rounded-2xl p-10 text-center fade-in-up">
+            <div class="mb-6 flex justify-center">
+                <div class="w-16 h-16 rounded-full bg-gradient-to-tr from-blue-600 to-cyan-400 flex items-center justify-center shadow-lg shadow-blue-500/30">
+                    <i class="fa-solid fa-city text-2xl text-white"></i>
+                </div>
+            </div>
+            <h1 class="text-3xl md:text-4xl font-light mb-2 tracking-wide text-white">City Resonance</h1>
+            <p class="text-blue-200 text-sm tracking-widest uppercase mb-8">城市共鸣深度分析</p>
+            
+            <p class="text-slate-300 mb-8 leading-relaxed text-lg">
+                每座城市都有其独特的频率。
+                <br>我们将通过 15 个深度维度，解析你的生活哲学、职业抱负与性格底色，寻找与你产生共鸣的栖息地。
+            </p>
+
+            <button onclick="startQuiz()" class="group relative inline-flex items-center justify-center px-8 py-3 text-lg font-medium text-white bg-blue-600 rounded-full overflow-hidden transition-all hover:bg-blue-700 shadow-lg hover:shadow-blue-500/40 cursor-pointer">
+                <span class="absolute w-0 h-0 transition-all duration-500 ease-out bg-white rounded-full group-hover:w-56 group-hover:h-56 opacity-10"></span>
+                <span class="relative z-10">开启探索</span>
+            </button>
+        </section>
+
+        <!-- 阶段 2: 问答页 -->
+        <section id="quiz-screen" class="hidden w-full">
+            <!-- 顶部进度 -->
+            <div class="mb-8">
+                <div class="flex justify-between text-xs text-blue-300 mb-2 font-medium tracking-wider">
+                    <span>ANALYSIS PROGRESS</span>
+                    <span id="progress-text">01 / 15</span>
+                </div>
+                <div class="h-1 w-full bg-slate-800 rounded-full overflow-hidden">
+                    <div id="progress-bar" class="h-full bg-gradient-to-r from-cyan-400 to-blue-600 w-0 progress-bar"></div>
+                </div>
+            </div>
+
+            <!-- 问题卡片 -->
+            <div class="glass-card rounded-2xl p-8 md:p-10 min-h-[400px] flex flex-col justify-center relative overflow-hidden">
+                <div class="absolute top-0 right-0 p-4 opacity-10 pointer-events-none">
+                    <i class="fa-solid fa-quote-right text-6xl text-white"></i>
+                </div>
+
+                <h2 id="question-text" class="text-2xl md:text-3xl font-light mb-8 text-white leading-snug relative z-10">
+                    <!-- 问题文本将在此注入 -->
+                </h2>
+
+                <div id="options-container" class="space-y-4 relative z-10" style="pointer-events: auto;">
+                    <!-- 选项将在此注入 -->
+                </div>
+            </div>
+        </section>
+
+        <!-- 阶段 3: 加载分析页 -->
+        <section id="loading-screen" class="hidden text-center py-20">
+            <div class="relative w-24 h-24 mx-auto mb-8">
+                <div class="absolute inset-0 rounded-full border-t-2 border-b-2 border-blue-500 animate-spin"></div>
+                <div class="absolute inset-4 rounded-full border-r-2 border-l-2 border-cyan-400 animate-spin" style="animation-direction: reverse; animation-duration: 1.5s;"></div>
+            </div>
+            <h3 class="text-xl text-white font-medium mb-2">正在构建你的生活图谱...</h3>
+            <p id="loading-text" class="text-slate-400 text-sm">解析多维向量...</p>
+        </section>
+
+        <!-- 阶段 4: 结果页 -->
+        <section id="result-screen" class="hidden w-full pb-10">
+            <div class="text-center mb-10 fade-in-up">
+                <h2 class="text-3xl font-light text-white mb-2">分析报告</h2>
+                <p class="text-slate-400 text-sm">这是为你筛选的 Top 3 理想城市</p>
+            </div>
+
+            <div id="results-container" class="space-y-6">
+                <!-- 结果卡片将在此注入 -->
+            </div>
+
+            <div class="mt-12 text-center fade-in-up delay-300">
+                <button onclick="location.reload()" class="px-6 py-2 text-sm text-slate-400 hover:text-white transition-colors border-b border-transparent hover:border-slate-500">
+                    <i class="fa-solid fa-arrow-rotate-right mr-2"></i>重新测试
+                </button>
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        // 兑换码验证
+        if (sessionStorage.getItem('codeVerified') !== 'true') {
+            window.location.href = 'index.html';
+        }
+
+        // --- 数据配置 ---
+        
+        // 维度: 
+        // pace (节奏: -5慢 ~ 5快)
+        // nature (自然: 0无 ~ 5极好)
+        // career (事业机会: 0低 ~ 5高)
+        // cost (生活成本: 0低 ~ 5高) *用户选择高代表能承受高成本
+        // culture (文化底蕴/艺术: 0弱 ~ 5强)
+        // climate (气候: -5冷 ~ 5热, 0为适中)
+        // entertainment (娱乐/夜生活: 0静 ~ 5闹)
+        // global (国际化程度: 0低 ~ 5高)
+
+        const questions = [
+            {
+                id: 1,
+                text: "清晨醒来，你最希望窗外的景象是？",
+                options: [
+                    { text: "繁华的城市天际线，车水马龙", scores: { pace: 2, career: 2, nature: -1, cost: 2 } },
+                    { text: "连绵的远山或宁静的湖泊", scores: { pace: -2, nature: 3, career: -1, cost: -1 } },
+                    { text: "充满烟火气的传统老街巷", scores: { pace: -1, culture: 2, global: -1 } },
+                    { text: "整洁有序的现代化公园社区", scores: { pace: 0, nature: 1, career: 1 } }
+                ]
+            },
+            {
+                id: 2,
+                text: "关于职业发展，你当下的首要考量是？",
+                options: [
+                    { text: "站在行业最前沿，即便压力巨大", scores: { career: 4, pace: 3, cost: 2 } },
+                    { text: "寻求工作与生活的平衡 (WLB)", scores: { pace: -3, career: -1 } },
+                    { text: "稳定的体制内或安稳环境", scores: { career: 1, pace: -2, global: -1 } },
+                    { text: "充满灵感的自由职业/创业环境", scores: { culture: 3, pace: -1, nature: 1 } }
+                ]
+            },
+            {
+                id: 3,
+                text: "周末到了，你更倾向于如何度过？",
+                options: [
+                    { text: "看展、话剧或探访网红咖啡店", scores: { culture: 3, entertainment: 1 } },
+                    { text: "去夜店、酒吧或热闹的聚会", scores: { entertainment: 4, pace: 1 } },
+                    { text: "徒步、露营，彻底逃离城市", scores: { nature: 4, entertainment: -2 } },
+                    { text: "宅在家里，享受独处时光", scores: { pace: -1, entertainment: -1 } }
+                ]
+            },
+            {
+                id: 4,
+                text: "对于\"生活成本\"与\"生活质量\"的权衡，你的底线是？",
+                options: [
+                    { text: "愿意支付高昂房租以换取便利和资源", scores: { cost: 4, career: 2 } },
+                    { text: "可以接受高成本，但环境必须优美", scores: { cost: 3, nature: 2 } },
+                    { text: "性价比至上，拒绝过高的生存压力", scores: { cost: -3, pace: -1 } },
+                    { text: "无所谓，只要赚钱机会多就行", scores: { career: 5, cost: 5 } }
+                ]
+            },
+            {
+                id: 5,
+                text: "你更偏爱哪种气候环境？",
+                options: [
+                    { text: "四季分明，喜欢冬天的雪和夏天的热", scores: { climate: -3 } },
+                    { text: "温暖湿润，哪怕有些潮湿", scores: { climate: 3, nature: 1 } },
+                    { text: "阳光充足，干燥舒爽", scores: { climate: 1, nature: 1 } },
+                    { text: "无所谓，室内恒温就好", scores: { pace: 1 } }
+                ]
+            },
+            {
+                id: 6,
+                text: "对于美食，你的态度是？",
+                options: [
+                    { text: "无辣不欢，重口味才是灵魂", scores: { culture: 1 } },
+                    { text: "精致、清淡，注重食材本味", scores: { cost: 1, culture: 1 } },
+                    { text: "国际化美食，各国料理都要有", scores: { global: 4 } },
+                    { text: "简单快捷，吃只是为了生存", scores: { career: 1 } }
+                ]
+            },
+            {
+                id: 7,
+                text: "走在路上，你对周围人群的期待是？",
+                options: [
+                    { text: "衣着时尚，行色匆匆的精英感", scores: { global: 3, pace: 3 } },
+                    { text: "穿着随意，松弛感满满", scores: { pace: -3, culture: 1 } },
+                    { text: "年轻面孔多，充满荷尔蒙", scores: { entertainment: 2, career: 1 } },
+                    { text: "邻里和睦，有人情味的大爷大妈", scores: { culture: 2, global: -2 } }
+                ]
+            },
+            {
+                id: 8,
+                text: "关于买房定居，你的真实想法是？",
+                options: [
+                    { text: "必须买，那是安全感的来源", scores: { cost: -1 } },
+                    { text: "买不起核心区就不买，租房也行", scores: { cost: 3, global: 2 } },
+                    { text: "不买，我要做数字游民", scores: { culture: 3, pace: -2 } },
+                    { text: "一定要买带院子的大房子", scores: { cost: -4, nature: 2 } }
+                ]
+            },
+            {
+                id: 9,
+                text: "你对\"便利店\"和\"商业综合体\"的依赖程度？",
+                options: [
+                    { text: "极高，半夜3点必须能买到关东煮", scores: { global: 2, pace: 1 } },
+                    { text: "中等，主要看有没有好的商场逛", scores: { cost: 1 } },
+                    { text: "低，我更喜欢菜市场和小卖部", scores: { culture: 2, global: -1 } },
+                    { text: "无，我习惯网购", scores: { career: 1 } }
+                ]
+            },
+            {
+                id: 10,
+                text: "你理想中的社交圈子是怎样的？",
+                options: [
+                    { text: "行业大佬云集，随时能通过聚会获取资源", scores: { career: 4, global: 2 } },
+                    { text: "文艺青年、艺术家聚集", scores: { culture: 4, career: -1 } },
+                    { text: "简单的饭搭子，不要太功利", scores: { pace: -2 } },
+                    { text: "无论什么圈子，大家都爱玩爱闹", scores: { entertainment: 4 } }
+                ]
+            },
+            {
+                id: 11,
+                text: "假如遇到挫折，你治愈自己的方式是？",
+                options: [
+                    { text: "去海边吹风或爬山", scores: { nature: 5 } },
+                    { text: "疯狂购物或吃顿贵的", scores: { cost: 2, global: 1 } },
+                    { text: "去古寺庙烧香拜佛", scores: { culture: 3 } },
+                    { text: "埋头工作，用成就感麻痹自己", scores: { career: 3, pace: 2 } }
+                ]
+            },
+            {
+                id: 12,
+                text: "你对\"交通\"的容忍度？",
+                options: [
+                    { text: "绝对不能堵车，我会疯", scores: { pace: -3, population: -1 } },
+                    { text: "习惯了，地铁发达就行", scores: { career: 2, global: 1 } },
+                    { text: "无所谓，我有司机或者打车", scores: { cost: 3 } },
+                    { text: "喜欢骑电驴或步行的尺度", scores: { pace: -2, nature: 1 } }
+                ]
+            },
+            {
+                id: 13,
+                text: "你希望这座城市的\"性格\"是？",
+                options: [
+                    { text: "包容、高效、契约精神", scores: { global: 4, career: 2 } },
+                    { text: "慵懒、安逸、享受当下", scores: { pace: -4, culture: 1 } },
+                    { text: "厚重、古典、有历史感", scores: { culture: 5, global: -1 } },
+                    { text: "赛博朋克、未来感、冒险", scores: { career: 3, entertainment: 2 } }
+                ]
+            },
+            {
+                id: 14,
+                text: "对于\"空气质量\"和\"蓝天\"，你的要求是？",
+                options: [
+                    { text: "零容忍，必须天天蓝天白云", scores: { nature: 4, industry: -1 } },
+                    { text: "重要，但为了赚钱可以忍受轻度雾霾", scores: { career: 2, nature: -2 } },
+                    { text: "比起空气，我更在意有没有暖气", scores: { climate: -2 } },
+                    { text: "只要不影响健康就行", scores: { pace: 0 } }
+                ]
+            },
+            {
+                id: 15,
+                text: "最后，如果让你用一个词形容理想生活？",
+                options: [
+                    { text: "野心 (Ambition)", scores: { career: 5, pace: 3 } },
+                    { text: "自在 (Freedom)", scores: { pace: -3, nature: 2 } },
+                    { text: "格调 (Style)", scores: { global: 3, culture: 3 } },
+                    { text: "烟火 (Life)", scores: { cost: -2, culture: 2 } }
+                ]
+            }
+        ];
+
+        // 城市数据库
+        const cities = [
+            {
+                name: "上海",
+                en: "Shanghai",
+                tags: ["魔都", "精致", "国际化"],
+                scores: { pace: 4, nature: 0, career: 5, cost: 5, culture: 4, climate: 1, entertainment: 5, global: 5 },
+                desc: "适合追求极致职业高度与国际化生活方式的你。这里规则清晰，虽然昂贵，但能提供顶级的资源与契约精神。"
+            },
+            {
+                name: "北京",
+                en: "Beijing",
+                tags: ["帝都", "厚重", "权力中心"],
+                scores: { pace: 4, nature: -1, career: 5, cost: 5, culture: 5, climate: -3, entertainment: 4, global: 4 },
+                desc: "适合拥有宏大叙事野心或深爱历史文化的你。这里是梦想与现实的修罗场，也是文化与权力的中心。"
+            },
+            {
+                name: "深圳",
+                en: "Shenzhen",
+                tags: ["搞钱", "年轻", "效率"],
+                scores: { pace: 5, nature: 2, career: 5, cost: 4, culture: 1, climate: 3, entertainment: 3, global: 3 },
+                desc: "只适合渴望效率与公平的奋斗者。这里没有复杂的历史包袱，只有'来了就是深圳人'的务实与满街的年轻人。"
+            },
+            {
+                name: "成都",
+                en: "Chengdu",
+                tags: ["安逸", "美食", "包容"],
+                scores: { pace: -3, nature: 1, career: 2, cost: 2, culture: 3, climate: 1, entertainment: 5, global: 2 },
+                desc: "你的性格底色里有享乐主义的基因。成都用美食与包容治愈焦虑，让你明白生活不仅仅是生存。"
+            },
+            {
+                name: "杭州",
+                en: "Hangzhou",
+                tags: ["数字", "山水", "新贵"],
+                scores: { pace: 3, nature: 4, career: 4, cost: 4, culture: 3, climate: 1, entertainment: 3, global: 2 },
+                desc: "适合既想要互联网前沿机会，又无法割舍山水诗意的你。它在古典与现代之间寻找着一种昂贵的平衡。"
+            },
+            {
+                name: "大理",
+                en: "Dali",
+                tags: ["自由", "苍山洱海", "躺平"],
+                scores: { pace: -5, nature: 5, career: -4, cost: -2, culture: 4, climate: 2, entertainment: 2, global: 1 },
+                desc: "你渴望彻底的自由与逃离。大理不是一个终点，而是一种生活态度，适合数字游民或寻找灵感的艺术家。"
+            },
+            {
+                name: "广州",
+                en: "Guangzhou",
+                tags: ["务实", "美食", "平民化"],
+                scores: { pace: 2, nature: 1, career: 4, cost: 3, culture: 4, climate: 4, entertainment: 4, global: 3 },
+                desc: "最不排外的一线城市。适合追求生活烟火气与务实奋斗的你，这里有穿拖鞋吃早茶的松弛，也有通达全球的商贸。"
+            },
+            {
+                name: "长沙",
+                en: "Changsha",
+                tags: ["娱乐", "火辣", "房价友好"],
+                scores: { pace: 1, nature: 1, career: 2, cost: 1, culture: 3, climate: 1, entertainment: 5, global: 1 },
+                desc: "适合爱玩、爱吃、爱热闹的你。低房价与高娱乐属性，构成了中国最具幸福感的年轻态生活样本。"
+            },
+            {
+                name: "青岛",
+                en: "Qingdao",
+                tags: ["大海", "欧陆", "啤酒"],
+                scores: { pace: -1, nature: 4, career: 2, cost: 2, culture: 2, climate: 0, entertainment: 3, global: 2 },
+                desc: "适合迷恋海洋与欧陆风情的你。红瓦绿树，碧海蓝天，这里的节奏不快不慢，有着独属于海滨的浪漫。"
+            },
+            {
+                name: "重庆",
+                en: "Chongqing",
+                tags: ["赛博朋克", "魔幻", "江湖"],
+                scores: { pace: -1, nature: 2, career: 2, cost: 1, culture: 3, climate: 2, entertainment: 4, global: 1 },
+                desc: "适合性格豪爽、喜欢立体城市美学的你。这里的江湖气重，每一顿火锅都是对生活热情的宣誓。"
+            }
+        ];
+
+        // --- 逻辑控制 ---
+
+        let currentStep = 0;
+        let userProfile = {
+            pace: 0,
+            nature: 0,
+            career: 0,
+            cost: 0,
+            culture: 0,
+            climate: 0,
+            entertainment: 0,
+            global: 0
+        };
+
+        const screens = {
+            welcome: document.getElementById('welcome-screen'),
+            quiz: document.getElementById('quiz-screen'),
+            loading: document.getElementById('loading-screen'),
+            result: document.getElementById('result-screen')
+        };
+
+        function startQuiz() {
+            screens.welcome.classList.add('hidden');
+            screens.quiz.classList.remove('hidden');
+            screens.quiz.classList.add('fade-in-up');
+            renderQuestion();
+        }
+
+        function renderQuestion() {
+            const q = questions[currentStep];
+            document.getElementById('question-text').textContent = q.text;
+            document.getElementById('progress-text').textContent = `${(currentStep + 1).toString().padStart(2, '0')} / ${questions.length}`;
+            
+            const progressPercent = ((currentStep) / questions.length) * 100;
+            document.getElementById('progress-bar').style.width = `${progressPercent}%`;
+
+            const optionsContainer = document.getElementById('options-container');
+            optionsContainer.innerHTML = '';
+
+            q.options.forEach((opt, index) => {
+                const btn = document.createElement('button');
+                btn.className = 'option-btn w-full text-left p-4 rounded-xl text-slate-200 text-sm md:text-base hover:text-white glass-card mb-3 flex items-center group cursor-pointer';
+                btn.innerHTML = `
+                    <span class="w-6 h-6 rounded-full border border-blue-400/50 mr-4 flex items-center justify-center group-hover:border-blue-400 group-hover:bg-blue-400/20 transition-colors">
+                        <span class="w-2 h-2 rounded-full bg-blue-400 opacity-0 group-hover:opacity-100 transition-opacity"></span>
+                    </span>
+                    ${opt.text}
+                `;
+                btn.onclick = () => handleAnswer(opt.scores);
+                btn.style.pointerEvents = 'auto';
+                btn.style.position = 'relative';
+                btn.style.zIndex = '10';
+                btn.style.opacity = '0';
+                btn.style.animation = `fadeInUp 0.5s ease-out forwards ${index * 0.1}s`;
+                optionsContainer.appendChild(btn);
+            });
+        }
+
+        function handleAnswer(scores) {
+            for (let key in scores) {
+                if (userProfile.hasOwnProperty(key)) {
+                    userProfile[key] += scores[key];
+                }
+            }
+
+            currentStep++;
+            if (currentStep < questions.length) {
+                setTimeout(() => {
+                    renderQuestion();
+                }, 200);
+            } else {
+                showLoading();
+            }
+        }
+
+        function showLoading() {
+            screens.quiz.classList.add('hidden');
+            screens.loading.classList.remove('hidden');
+            screens.loading.classList.add('fade-in-up');
+
+            const loadingTexts = [
+                "正在校准气候偏好...",
+                "正在评估职业发展潜力...",
+                "正在匹配生活节奏...",
+                "生成最终生活图谱..."
+            ];
+            
+            let i = 0;
+            const textEl = document.getElementById('loading-text');
+            const interval = setInterval(() => {
+                textEl.textContent = loadingTexts[i];
+                i++;
+                if (i >= loadingTexts.length) clearInterval(interval);
+            }, 600);
+
+            setTimeout(calculateAndShowResults, 2500);
+        }
+
+        function calculateAndShowResults() {
+            const scoredCities = cities.map(city => {
+                let distance = 0;
+
+                for (let key in userProfile) {
+                    const score = userProfile[key] * city.scores[key];
+                    distance += score;
+                }
+
+                return { ...city, totalScore: distance };
+            });
+
+            scoredCities.sort((a, b) => b.totalScore - a.totalScore);
+            const top3 = scoredCities.slice(0, 3);
+
+            renderResults(top3);
+            
+            screens.loading.classList.add('hidden');
+            screens.result.classList.remove('hidden');
+        }
+
+        function generateCityReason(city, userProfile, rank) {
+            const matchScores = {};
+            for (let key in userProfile) {
+                if (city.scores.hasOwnProperty(key)) {
+                    const userVal = userProfile[key];
+                    const cityVal = city.scores[key];
+                    matchScores[key] = userVal * cityVal;
+                }
+            }
+            
+            const topMatch = Object.keys(matchScores).reduce((a, b) => 
+                matchScores[a] > matchScores[b] ? a : b
+            );
+            
+            const cityReasons = {
+                "上海": [
+                    "你的职业野心与国际化视野，与这座城市的节奏完美契合。",
+                    "你追求精致生活与高效规则，上海能提供你所需的一切资源。",
+                    "你渴望站在行业前沿，这里的机遇密度正是你职业抱负的舞台。"
+                ],
+                "北京": [
+                    "你的宏大叙事与历史情怀，与这座古都的文化底蕴产生共鸣。",
+                    "你追求权力中心与顶级资源，北京能承载你的野心与梦想。",
+                    "你热爱厚重的文化氛围，这里的每一寸土地都诉说着历史。"
+                ],
+                "深圳": [
+                    "你的效率至上与公平竞争理念，与这座年轻城市的基因一致。",
+                    "你渴望纯粹的奋斗环境，深圳的务实与包容正是你需要的。",
+                    "你追求快速成长与公平机会，这里没有包袱，只有无限可能。"
+                ],
+                "成都": [
+                    "你的生活哲学与享乐主义，与这座城市的慢节奏完美匹配。",
+                    "你渴望用美食与包容治愈焦虑，成都正是你的理想栖息地。",
+                    "你追求工作与生活的平衡，这里的安逸与烟火气能让你真正放松。"
+                ],
+                "杭州": [
+                    "你既想要职业机会又无法割舍自然，杭州的山水与数字完美融合。",
+                    "你追求古典与现代的平衡，这里能同时满足你的诗意与野心。",
+                    "你渴望在互联网前沿工作，同时享受山水间的宁静，杭州是理想选择。"
+                ],
+                "大理": {
+                    default: [
+                        "你渴望彻底的自由与逃离，大理是一种生活态度而非终点。",
+                        "你追求自然与艺术的结合，这里的苍山洱海能给你无限灵感。",
+                        "你厌倦了城市的喧嚣，大理的慢节奏与自然风光正是你的解药。"
+                    ],
+                    nature: "你深深热爱自然，大理的苍山洱海能让你在自然中找到内心的宁静。",
+                    culture: "你追求艺术与自由，大理聚集了无数寻找灵感的艺术家与数字游民。"
+                },
+                "广州": [
+                    "你追求务实与烟火气，广州的平民化与包容性正是你需要的。",
+                    "你渴望一线城市的资源，但不想被排外，广州的开放包容适合你。",
+                    "你热爱美食与生活，这里的早茶文化与务实精神能让你找到归属感。"
+                ],
+                "长沙": [
+                    "你爱玩爱吃爱热闹，长沙的娱乐属性与低房价构成完美生活样本。",
+                    "你追求年轻态的生活方式，这里的火辣与活力能点燃你的生活热情。",
+                    "你渴望高性价比的生活，长沙的房价友好与娱乐丰富正是你的理想选择。"
+                ],
+                "青岛": [
+                    "你迷恋海洋与欧陆风情，青岛的红瓦绿树碧海蓝天能治愈你的心灵。",
+                    "你追求适中的生活节奏，这里的海滨浪漫与慢节奏适合你。",
+                    "你渴望在自然中放松，青岛的海风与啤酒文化能给你独特的体验。"
+                ],
+                "重庆": [
+                    "你性格豪爽喜欢立体美学，重庆的魔幻地形与江湖气与你匹配。",
+                    "你追求独特的城市体验，这里的赛博朋克风格能激发你的创造力。",
+                    "你热爱美食与热情，重庆的火锅文化与立体城市美学正是你的菜。"
+                ]
+            };
+            
+            let reasons = cityReasons[city.name];
+            if (!reasons) {
+                reasons = ["基于你的选择，这座城市与你的契合度极高。"];
+            } else if (typeof reasons === 'object' && reasons.default) {
+                if (userProfile.nature > 5) {
+                    reasons = [reasons.nature];
+                } else if (userProfile.culture > 4) {
+                    reasons = [reasons.culture];
+                } else {
+                    reasons = reasons.default;
+                }
+            }
+            
+            if (rank === 0) {
+                if (topMatch === 'career' && userProfile.career > 5) {
+                    return reasons[0] || reasons[reasons.length - 1];
+                } else if (topMatch === 'nature' && userProfile.nature > 5) {
+                    return reasons[1] || reasons[reasons.length - 1];
+                } else if (topMatch === 'pace' && userProfile.pace < -3) {
+                    return reasons[2] || reasons[reasons.length - 1];
+                }
+            }
+            
+            const reasonIndex = rank % reasons.length;
+            return reasons[reasonIndex] || reasons[0];
+        }
+
+        function renderResults(topCities) {
+            const container = document.getElementById('results-container');
+            container.innerHTML = '';
+
+            topCities.forEach((city, index) => {
+                const isFirst = index === 0;
+                let reason = generateCityReason(city, userProfile, index);
+
+                const cardHtml = `
+                    <div class="glass-card rounded-2xl overflow-hidden ${isFirst ? 'border-blue-400/50 border-2 transform scale-105 shadow-blue-900/50 shadow-2xl z-10' : 'opacity-90 scale-95'} transition-all duration-500 fade-in-up delay-${(index+1)*100}">
+                        <div class="relative h-24 bg-gradient-to-r ${isFirst ? 'from-blue-600 to-cyan-500' : 'from-slate-700 to-slate-600'} p-6 flex items-end justify-between">
+                            <div>
+                                <div class="text-xs uppercase tracking-widest text-white/80 mb-1">NO.0${index + 1} RECOMMENDATION</div>
+                                <h3 class="text-3xl font-bold text-white">${city.name} <span class="text-lg font-normal opacity-70">${city.en}</span></h3>
+                            </div>
+                            <div class="text-4xl opacity-20">
+                                <i class="fa-solid ${index === 0 ? 'fa-crown' : 'fa-map-pin'}"></i>
+                            </div>
+                        </div>
+                        <div class="p-6">
+                            <div class="flex flex-wrap gap-2 mb-4">
+                                ${city.tags.map(tag => `<span class="px-3 py-1 bg-white/10 rounded-full text-xs text-blue-200">${tag}</span>`).join('')}
+                            </div>
+                            <p class="text-slate-300 text-sm leading-relaxed mb-4 border-l-2 border-blue-500 pl-4 italic">
+                                "${reason}"
+                            </p>
+                            <p class="text-slate-400 text-sm leading-relaxed">
+                                ${city.desc}
+                            </p>
+                        </div>
+                    </div>
+                `;
+                container.innerHTML += cardHtml;
+            });
+        }
+    </script>
+</body>
+</html>
